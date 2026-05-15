@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# Models (large binary files — use Git LFS or Zenodo instead)
+models/*.pkl
+models/*.joblib
+
+# Figures output
+figures/*.png
+figures/*.pdf
+
+# Data — the CSV is tracked; raw ANSUR II is NOT
+# (raw ANSUR II is subject to data use agreement)
+data/ansur2_raw*.csv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Logs
+*.log

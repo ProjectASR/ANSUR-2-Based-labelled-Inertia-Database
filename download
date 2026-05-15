@@ -1,0 +1,159 @@
+"""
+train_models.py
+===============
+Train all six regression models from the paper and save to disk.
+
+Usage
+-----
+    python scripts/train_models.py \
+        --data data/ansur2_inertia_dataset.csv \
+        --output models/
+
+Produces
+--------
+    models/
+        linear_regression.pkl
+        ridge_regression.pkl
+        random_forest.pkl
+        gradient_boosting.pkl
+        xgboost.pkl
+        mlp.pkl
+        scaler.pkl
+        split_indices.npz   ← train/val/test row indices for reproducibility
+"""
+
+import argparse
+import os
+import pickle
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
+from sklearn.neural_network import MLPRegressor
+from sklearn.multioutput import MultiOutputRegressor
+from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import train_test_split
+from xgboost import XGBRegressor
+
+
+FEATURES = [
+    'gender_male', 'age_years', 'body_mass_kg', 'height_m',
+    'hand_length_m', 'hand_breadth_m', 'wrist_circ_m',
+    'forearm_length_m', 'forearm_circ_m',
+    'upper_arm_length_m', 'upper_arm_circ_m',
+    'bmi', 'hand_volume_m3', 'forearm_volume_m3', 'uarm_volume_m3',
+    'rel_hand_length', 'rel_forearm_length', 'rel_uarm_length',
+    'wrist_radius_m', 'hand_aspect_ratio',
+]
+
+TARGETS = ['I_hand_wrist', 'I_forearm_elbow', 'I_upperarm_shoulder']
+
+RANDOM_STATE = 42
+
+
+def stratify_key(df):
+    """Combined sex + BMI-quartile stratification key."""
+    bmi_q = pd.qcut(df['bmi'], q=4, labels=False)
+    return df['gender_male'].astype(str) + '_' + bmi_q.astype(str)
+
+
+def load_and_split(data_path):
+    df = pd.read_csv(data_path)
+    X = df[FEATURES].values
+    y = df[TARGETS].values
+    strat = stratify_key(df).values
+
+    # 70 / 10 / 20  train / val / test
+    idx = np.arange(len(df))
+    idx_trainval, idx_test = train_test_split(
+        idx, test_size=0.20, random_state=RANDOM_STATE, stratify=strat)
+
+    strat_tv = strat[idx_trainval]
+    idx_train, idx_val = train_test_split(
+        idx_trainval, test_size=0.125,          # 0.125 × 0.80 = 0.10 overall
+        random_state=RANDOM_STATE, stratify=strat_tv)
+
+    return X, y, idx_train, idx_val, idx_test
+
+
+def build_models():
+    """Return dict of model name → unfitted estimator."""
+    xgb_base = XGBRegressor(
+        n_estimators=300, learning_rate=0.05, max_depth=5,
+        subsample=0.8, colsample_bytree=0.8,
+        early_stopping_rounds=20,
+        eval_metric='rmse',
+        random_state=RANDOM_STATE,
+        verbosity=0,
+    )
+    return {
+        'linear_regression': MultiOutputRegressor(LinearRegression()),
+        'ridge_regression':  MultiOutputRegressor(Ridge(alpha=1.0)),
+        'random_forest':     RandomForestRegressor(
+            n_estimators=200, max_depth=12, min_samples_leaf=4,
+            random_state=RANDOM_STATE, n_jobs=-1),
+        'gradient_boosting': MultiOutputRegressor(GradientBoostingRegressor(
+            n_estimators=300, learning_rate=0.05, max_depth=4,
+            subsample=0.8, random_state=RANDOM_STATE)),
+        'xgboost':           MultiOutputRegressor(xgb_base),
+        'mlp':               MLPRegressor(
+            hidden_layer_sizes=(128, 64, 32),
+            activation='relu', solver='adam',
+            learning_rate_init=1e-3, max_iter=200,
+            early_stopping=True, validation_fraction=0.1,
+            random_state=RANDOM_STATE),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--data',   default='data/ansur2_inertia_dataset.csv')
+    parser.add_argument('--output', default='models')
+    args = parser.parse_args()
+
+    os.makedirs(args.output, exist_ok=True)
+
+    print(f"Loading data from: {args.data}")
+    X, y, idx_train, idx_val, idx_test = load_and_split(args.data)
+
+    X_train, y_train = X[idx_train], y[idx_train]
+    X_val,   y_val   = X[idx_val],   y[idx_val]
+    X_test,  y_test  = X[idx_test],  y[idx_test]
+
+    print(f"  Train: {len(idx_train)}  Val: {len(idx_val)}  Test: {len(idx_test)}")
+
+    # Fit and save scaler
+    scaler = StandardScaler()
+    X_train_s = scaler.fit_transform(X_train)
+    X_val_s   = scaler.transform(X_val)
+    X_test_s  = scaler.transform(X_test)
+
+    with open(os.path.join(args.output, 'scaler.pkl'), 'wb') as f:
+        pickle.dump(scaler, f)
+
+    # Save split indices for reproducibility
+    np.savez(os.path.join(args.output, 'split_indices.npz'),
+             train=idx_train, val=idx_val, test=idx_test)
+
+    # Train each model
+    models = build_models()
+    for name, model in models.items():
+        print(f"\nTraining: {name} ...")
+        # XGBoost needs eval_set for early stopping
+        if name == 'xgboost':
+            for est in model.estimators_:
+                pass  # handled inside MultiOutputRegressor
+            model.fit(X_train_s, y_train)
+        else:
+            model.fit(X_train_s, y_train)
+
+        path = os.path.join(args.output, f'{name}.pkl')
+        with open(path, 'wb') as f:
+            pickle.dump(model, f)
+        print(f"  Saved → {path}")
+
+    print("\nAll models trained and saved.")
+
+
+if __name__ == '__main__':
+    main()

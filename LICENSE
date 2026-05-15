@@ -1,0 +1,53 @@
+cff-version: 1.2.0
+message: "If you use this dataset or code, please cite it as below."
+type: dataset
+title: "Upper Limb Segment Inertia Dataset Derived from ANSUR II"
+abstract: >
+  A labelled dataset of 6,068 subjects pairing ANSUR II anthropometric
+  measurements with computed upper limb moment of inertia values (hand,
+  forearm, upper arm) for machine learning-based BSIP estimation in
+  rehabilitation robotics.
+authors:
+  - family-names: "Author"
+    given-names: "First"
+    affiliation: "University of Moratuwa"
+  - family-names: "Author"
+    given-names: "Second"
+    affiliation: "University of Moratuwa"
+repository-code: "https://github.com/YOUR_USERNAME/ansur2-upper-limb-inertia"
+doi: "10.5281/zenodo.XXXXXXX"
+date-released: "2025-01-01"
+version: "1.0.0"
+license: "CC-BY-4.0"
+keywords:
+  - "body segment inertial parameters"
+  - "BSIP"
+  - "upper limb"
+  - "machine learning"
+  - "rehabilitation robotics"
+  - "ANSUR II"
+  - "De Leva"
+  - "inertia estimation"
+references:
+  - type: article
+    title: "Adjustments to Zatsiorsky-Seluyanov's segment inertia parameters"
+    authors:
+      - family-names: "de Leva"
+        given-names: "Paolo"
+    journal: "Journal of Biomechanics"
+    volume: 29
+    issue: 9
+    pages: "1223-1230"
+    year: 1996
+    doi: "10.1016/0021-9290(95)00178-6"
+  - type: report
+    title: >
+      2010-2012 Anthropometric Survey of U.S. Army Personnel:
+      Methods and Summary Statistics
+    authors:
+      - family-names: "Gordon"
+        given-names: "Claire C."
+    institution:
+      name: "U.S. Army Natick Soldier Research, Development and Engineering Center"
+    number: "Natick/TR-15/007"
+    year: 2014

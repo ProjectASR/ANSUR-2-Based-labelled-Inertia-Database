@@ -1,0 +1,209 @@
+# Upper Limb Segment Inertia Dataset
+### Derived from ANSUR II for ML-Based BSIP Estimation
+
+[![License: CC BY 4.0](https://img.shields.io/badge/License-CC%20BY%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by/4.0/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.XXXXXXX.svg)](https://doi.org/10.5281/zenodo.XXXXXXX)
+
+This repository accompanies the paper:
+
+> **Machine Learning-Based Subject-Specific Upper Limb Inertia Estimation for Adaptive Torque Control in Bimanual Tele-Rehabilitation Robots**  
+> *University of Moratuwa — Robotics and Automation Laboratory*
+
+---
+
+## Overview
+
+This dataset provides computed upper limb moment of inertia labels paired with anthropometric features for **6,068 subjects** (4,082 male, 1,986 female), derived from the publicly available [ANSUR II](https://www.openlab.psu.edu/ansur2/) anthropometric survey.
+
+The three inertia labels (hand, forearm, upper arm) were computed by the authors using the regression coefficients of [De Leva (1996)](https://doi.org/10.1016/0021-9290(95)00178-6) and the parallel axis theorem. The dataset was used to train and evaluate six machine learning regression models, with **Gradient Boosting** achieving R² = 0.9985 and MAPE = 0.79%.
+
+---
+
+## Repository Structure
+
+```
+ansur2-upper-limb-inertia/
+│
+├── data/
+│   └── ansur2_inertia_dataset.csv   # Main dataset (6,068 × 23 columns)
+│
+├── scripts/
+│   ├── generate_labels.py           # Reproduce inertia labels from ANSUR II
+│   ├── train_models.py              # Train all 6 ML models
+│   └── evaluate_models.py           # Reproduce paper metrics
+│
+├── notebooks/
+│   └── exploratory_analysis.ipynb   # Dataset EDA and visualisations
+│
+├── figures/                         # Output figures from evaluation scripts
+│
+├── docs/
+│   └── column_descriptions.md       # Full column reference
+│
+├── requirements.txt
+├── LICENSE
+└── README.md
+```
+
+---
+
+## Dataset
+
+### File
+`data/ansur2_inertia_dataset.csv` — 6,068 rows × 23 columns, no missing values.
+
+### Columns
+
+#### Input Features (20)
+
+| Column | Description | Unit |
+|--------|-------------|------|
+| `gender_male` | Sex (1 = male, 0 = female) | binary |
+| `age_years` | Age | years |
+| `body_mass_kg` | Body mass | kg |
+| `height_m` | Stature | m |
+| `hand_length_m` | Hand length | m |
+| `hand_breadth_m` | Hand breadth at metacarpals | m |
+| `wrist_circ_m` | Wrist circumference | m |
+| `forearm_length_m` | Forearm length (forearmhandlength − handlength) | m |
+| `forearm_circ_m` | Forearm circumference | m |
+| `upper_arm_length_m` | Upper arm length (acromionradialelength) | m |
+| `upper_arm_circ_m` | Upper arm circumference | m |
+| `bmi` | Body Mass Index | kg/m² |
+| `hand_volume_m3` | Hand volume proxy (breadth × length²) | m³ |
+| `forearm_volume_m3` | Forearm volume proxy (circ² × length / 4π) | m³ |
+| `uarm_volume_m3` | Upper arm volume proxy (circ² × length / 4π) | m³ |
+| `rel_hand_length` | Hand length / stature | dimensionless |
+| `rel_forearm_length` | Forearm length / stature | dimensionless |
+| `rel_uarm_length` | Upper arm length / stature | dimensionless |
+| `wrist_radius_m` | Wrist radius (circumference / 2π) | m |
+| `hand_aspect_ratio` | Hand length / hand breadth | dimensionless |
+
+#### Target Labels (3)
+
+| Column | Description | Unit |
+|--------|-------------|------|
+| `I_hand_wrist` | Hand moment of inertia about wrist joint | kg·m² |
+| `I_forearm_elbow` | Forearm moment of inertia about elbow joint | kg·m² |
+| `I_upperarm_shoulder` | Upper arm moment of inertia about shoulder joint | kg·m² |
+
+### Summary Statistics
+
+| | Male (n=4,082) | Female (n=1,986) | Overall (n=6,068) |
+|--|---|---|---|
+| Age (yr) | — | — | 29.8 ± 8.7 (17–58) |
+| Body mass (kg) | — | — | 79.7 ± 15.7 (35.8–144.2) |
+| I_hand_wrist (kg·m²) | — | — | 0.0168 ± 0.0048 |
+| I_forearm_elbow (kg·m²) | — | — | 0.0517 ± 0.0189 |
+| I_upperarm_shoulder (kg·m²) | — | — | 0.1517 ± 0.0457 |
+
+---
+
+## Label Generation
+
+The inertia labels are computed using the parallel axis theorem:
+
+$$I_{\text{joint}} = m_s (c_\rho L_s)^2 + m_s (c_d L_s)^2$$
+
+where $m_s = c_m \cdot m_{\text{body}}$ is the segment mass, $L_s$ the segment length, and $c_m$, $c_d$, $c_\rho$ are the De Leva (1996) mass, centre-of-mass, and radius-of-gyration coefficients respectively.
+
+To reproduce the labels from raw ANSUR II data:
+
+```bash
+python scripts/generate_labels.py --input path/to/ansur2_raw.csv --output data/ansur2_inertia_dataset.csv
+```
+
+> **Note:** Raw ANSUR II data requires registration at [openlab.psu.edu/ansur2](https://www.openlab.psu.edu/ansur2/). This repository shares only the derived labels and feature set.
+
+---
+
+## Quickstart
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/YOUR_USERNAME/ansur2-upper-limb-inertia.git
+cd ansur2-upper-limb-inertia
+
+# 2. Install dependencies
+pip install -r requirements.txt
+
+# 3. Train all models and reproduce paper metrics
+python scripts/train_models.py
+python scripts/evaluate_models.py
+
+# 4. Or explore the dataset interactively
+jupyter notebook notebooks/exploratory_analysis.ipynb
+```
+
+---
+
+## Results (from paper)
+
+| Model | R² | MAPE (%) | Within ±5% |
+|-------|----|----------|------------|
+| Linear Regression | 0.9979 | 1.15 | 97.8% |
+| Ridge Regression | 0.9975 | 1.26 | 96.5% |
+| Random Forest | 0.9690 | 3.23 | 77.6% |
+| **Gradient Boosting** | **0.9985** | **0.79** | **99.4%** |
+| XGBoost | 0.9978 | 0.81 | 98.8% |
+| MLP Neural Network | 0.9527 | 4.64 | 65.1% |
+
+---
+
+## Citation
+
+If you use this dataset or code, please cite:
+
+```bibtex
+@inproceedings{yourname2025inertia,
+  title     = {Machine Learning-Based Subject-Specific Upper Limb Inertia
+               Estimation for Adaptive Torque Control in Bimanual
+               Tele-Rehabilitation Robots},
+  author    = {Author, First and Author, Second},
+  booktitle = {Proceedings of the 4th SLIIT International Conference on
+               Engineering and Technology (SICET25)},
+  year      = {2025},
+  note      = {Dataset available at https://doi.org/10.5281/zenodo.XXXXXXX}
+}
+```
+
+Also cite the original ANSUR II survey and De Leva (1996):
+
+```bibtex
+@techreport{gordon2014ansur,
+  author      = {Gordon, Claire C. and others},
+  title       = {2010--2012 Anthropometric Survey of {U.S.} Army Personnel:
+                 Methods and Summary Statistics},
+  institution = {U.S. Army Natick Soldier Research, Development and
+                 Engineering Center},
+  number      = {Natick/TR-15/007},
+  year        = {2014}
+}
+
+@article{deleva1996,
+  author  = {de Leva, Paolo},
+  title   = {Adjustments to {Zatsiorsky-Seluyanov}'s segment inertia parameters},
+  journal = {Journal of Biomechanics},
+  volume  = {29},
+  number  = {9},
+  pages   = {1223--1230},
+  year    = {1996}
+}
+```
+
+---
+
+## License
+
+The **dataset** (derived labels and computed features) is released under [CC BY 4.0](LICENSE).  
+The **code** is released under [MIT License](LICENSE).
+
+Raw ANSUR II measurements are not included and remain subject to their original data use agreement.
+
+---
+
+## Contact
+
+Robotics and Automation Laboratory  
+Department of Electrical Engineering  
+University of Moratuwa, Sri Lanka
